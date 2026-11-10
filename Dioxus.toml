@@ -1,0 +1,11 @@
+[application]
+name = "CritiCore"
+
+[web.app]
+title = "CritiCore"
+
+[bundle]
+identifier = "cc.criticore.app"
+publisher = "CritiCore"
+icon = ["assets/icon.png"]
+short_description = "News und Reviews zu Games, Filmen, Serien und Anime"
