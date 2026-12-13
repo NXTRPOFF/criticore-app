@@ -3,7 +3,7 @@
 use crate::api::media;
 use crate::api::models::{MediaCard, MediaKind};
 use crate::api::ApiError;
-use crate::components::{ErrorBox, Loading, MediaActions, MediaGrid, ReviewSection, ScoreBadge};
+use crate::components::{DetailSkeleton, ErrorBox, GridSkeleton, MediaActions, MediaGrid, ReviewSection, ScoreBadge};
 use crate::i18n::{self, t};
 use crate::state::LANG;
 use dioxus::prelude::*;
@@ -39,7 +39,7 @@ fn MediaList(kind: MediaKind, title_key: &'static str) -> Element {
         h1 { class: "page-title", {t(title_key)} }
         match state {
             Some(Err(e)) if list.is_empty() => rsx! { ErrorBox { error: e, on_retry: move |_| load.restart() } },
-            None if list.is_empty() => rsx! { Loading {} },
+            None if list.is_empty() => rsx! { GridSkeleton {} },
             _ => rsx! {
                 MediaGrid { items: list }
                 if has_more() {
@@ -55,7 +55,7 @@ fn MediaDetailView(kind: MediaKind, id: ReadSignal<u64>) -> Element {
     let mut data = use_resource(move || async move { media::detail(kind, id(), LANG().code()).await });
 
     let d = match &*data.read() {
-        None => return rsx! { Loading {} },
+        None => return rsx! { DetailSkeleton {} },
         Some(Err(e)) => return rsx! { ErrorBox { error: e.clone(), on_retry: move |_| data.restart() } },
         Some(Ok(d)) => d.clone(),
     };

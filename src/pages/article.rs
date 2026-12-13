@@ -2,7 +2,7 @@
 
 use crate::api::models::{ArticleCard, Author};
 use crate::api::{news, ApiError};
-use crate::components::{category_label, ArticleCardView, CommentSection, ErrorBox, Icon, Loading, ScoreBadge};
+use crate::components::{category_label, ArticleCardView, CommentSection, DetailSkeleton, ErrorBox, Icon, ScoreBadge, SectionHead};
 use crate::config::SITE_URL;
 use crate::i18n::{self, t, tf};
 use crate::sanitize;
@@ -62,7 +62,7 @@ pub fn ArticlePage(slug: ReadSignal<String>) -> Element {
     let mut data = use_resource(move || load(slug()));
 
     let view = match &*data.read() {
-        None => return rsx! { Loading {} },
+        None => return rsx! { DetailSkeleton {} },
         Some(Err(e)) => return rsx! { ErrorBox { error: e.clone(), on_retry: move |_| data.restart() } },
         Some(Ok(v)) => v.clone(),
     };
@@ -70,6 +70,7 @@ pub fn ArticlePage(slug: ReadSignal<String>) -> Element {
     let web_url = format!("{SITE_URL}/{}/{}/{}", lang.site_locale(), lang.news_segment(), view.card.slug);
 
     rsx! {
+        div { class: "read-progress", "aria-hidden": "true" }
         article { class: "article",
             if let Some(img) = view.card.cover_image_url.clone() {
                 figure { class: "article-cover",
@@ -112,7 +113,7 @@ pub fn ArticlePage(slug: ReadSignal<String>) -> Element {
         }
         CommentSection { article_id: view.card.id.clone() }
         if !view.related.is_empty() {
-            h2 { class: "section-title", {t("news.related")} }
+            SectionHead { title: t("news.related") }
             div { class: "article-list",
                 for a in view.related.clone() {
                     ArticleCardView { key: "{a.id}", article: a, author: None }

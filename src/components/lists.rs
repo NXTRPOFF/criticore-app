@@ -58,9 +58,23 @@ fn DoneButton(card: ReadSignal<MediaCard>) -> Element {
     }
 }
 
+/// Sheet erst nach der Ausblende-Animation entfernen
+fn close_sheet(mut open: Signal<bool>, mut closing: Signal<bool>) {
+    if !open() || closing() {
+        return;
+    }
+    closing.set(true);
+    spawn(async move {
+        crate::util::sleep_ms(180).await;
+        open.set(false);
+        closing.set(false);
+    });
+}
+
 #[component]
 fn AddToList(card: ReadSignal<MediaCard>) -> Element {
     let mut open = use_signal(|| false);
+    let closing = use_signal(|| false);
     let mut data = use_resource(move || async move {
         if !open() {
             return Ok::<_, ApiError>((Vec::<CustomList>::new(), Vec::<String>::new()));
@@ -81,11 +95,12 @@ fn AddToList(card: ReadSignal<MediaCard>) -> Element {
             span { {t("lists.addToList")} }
         }
         if open() {
-            div { class: "scrim", onclick: move |_| open.set(false) }
-            div { class: "sheet", role: "dialog", "aria-label": t("lists.addToList"),
+            div { class: if closing() { "scrim closing" } else { "scrim" }, onclick: move |_| close_sheet(open, closing) }
+            div { class: if closing() { "sheet closing" } else { "sheet" }, role: "dialog", "aria-label": t("lists.addToList"),
+                div { class: "sheet-grip", "aria-hidden": "true" }
                 div { class: "row between",
                     h2 { {t("lists.addToList")} }
-                    button { class: "icon-btn", "aria-label": t("common.close"), onclick: move |_| open.set(false), Icon { name: "close" } }
+                    button { class: "icon-btn", "aria-label": t("common.close"), onclick: move |_| close_sheet(open, closing), Icon { name: "close" } }
                 }
                 match &*data.read() {
                     None => rsx! { div { class: "spinner" } },

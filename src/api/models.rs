@@ -33,6 +33,11 @@ pub struct ArticleCard {
     pub featured: bool,
     #[serde(default)]
     pub tgn_plus: bool,
+    /// Ausgangssprache und Übersetzung, nur in Listen geladen (`news::localize`)
+    #[serde(default)]
+    pub language: Option<String>,
+    #[serde(default)]
+    pub article_translations: Vec<ArticleTranslation>,
 }
 
 impl ArticleCard {

@@ -19,6 +19,53 @@ use dioxus::prelude::*;
 
 const LOGO: Asset = asset!("/assets/criticore-full.png");
 
+/// Einmal beim Start: Scrollstand für Topbar und Lesefortschritt, Scrollposition je Seite
+/// (neue Seite oben, Zurück an die alte Stelle) und Einblenden geladener Bilder.
+/// Die Position wird beim Tippen gemerkt, weil die alte Seite beim Wechsel schon kürzer ist.
+const INIT_JS: &str = r#"
+if (!window.ccNav) {
+  const h = document.documentElement;
+  const pos = {};
+  let cur = null, stop = false;
+  const onScroll = () => {
+    const max = h.scrollHeight - h.clientHeight;
+    h.style.setProperty('--scroll-p', max > 0 ? Math.min(1, Math.max(0, h.scrollTop / max)) : 0);
+    h.classList.toggle('scrolled', h.scrollTop > 4);
+  };
+  addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('click', () => { if (cur !== null) pos[cur] = scrollY; }, true);
+  addEventListener('touchstart', () => { stop = true; }, { passive: true, capture: true });
+  h.classList.add('js-img');
+  document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true);
+  document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true);
+  window.ccNav = (path, back) => {
+    cur = path;
+    const target = back ? (pos[path] || 0) : 0;
+    let tries = 0;
+    stop = false;
+    const go = () => {
+      scrollTo(0, target);
+      if (!stop && Math.abs(scrollY - target) > 2 && tries++ < 90) requestAnimationFrame(go); else onScroll();
+    };
+    go();
+  };
+}
+return null;
+"#;
+
+/// Menü erst nach der Ausblende-Animation entfernen
+fn close_drawer(mut open: Signal<bool>, mut closing: Signal<bool>) {
+    if !open() || closing() {
+        return;
+    }
+    closing.set(true);
+    spawn(async move {
+        crate::util::sleep_ms(180).await;
+        open.set(false);
+        closing.set(false);
+    });
+}
+
 /// Ziele des Menüs; oben ein Menü-Knopf wie auf der Webseite, kein Dock
 fn is_top_level(route: &Route) -> bool {
     matches!(
@@ -42,12 +89,21 @@ fn is_top_level(route: &Route) -> bool {
 #[component]
 pub fn Shell() -> Element {
     let mut open = use_signal(|| false);
+    let closing = use_signal(|| false);
+    let mut back = use_signal(|| false);
     let route = use_route::<Route>();
+    let path = route.to_string();
     let top = is_top_level(&route);
     let signed_in = USER.read().is_some();
     let unread = UNREAD();
     #[cfg_attr(target_arch = "wasm32", allow(unused_variables))]
     let nav = navigator();
+
+    use_hook(|| {
+        spawn(async move {
+            let _ = document::eval(INIT_JS).await;
+        });
+    });
 
     // Rückkehr vom Google-Login: der Deep Link liegt als Datei bereit (siehe src/oauth.rs)
     #[cfg(not(target_arch = "wasm32"))]
@@ -82,7 +138,7 @@ pub fn Shell() -> Element {
             Link {
                 class: if active { "drawer-link active" } else { "drawer-link" },
                 to,
-                onclick: move |_| open.set(false),
+                onclick: move |_| close_drawer(open, closing),
                 Icon { name: icon }
                 span { "{label}" }
             }
@@ -96,7 +152,13 @@ pub fn Shell() -> Element {
                     Icon { name: "menu" }
                 }
             } else {
-                button { class: "icon-btn", "aria-label": t("nav.back"), onclick: move |_| navigator().go_back(),
+                button {
+                    class: "icon-btn",
+                    "aria-label": t("nav.back"),
+                    onclick: move |_| {
+                        back.set(true);
+                        navigator().go_back();
+                    },
                     Icon { name: "back" }
                 }
             }
@@ -105,8 +167,9 @@ pub fn Shell() -> Element {
                 if signed_in {
                     Link { class: "icon-btn", to: Route::Notifications {}, "aria-label": t("nav.notifications"),
                         Icon { name: "bell" }
-                        if unread > 0 {
-                            span { class: "badge", if unread > 99 { "99+" } else { "{unread}" } }
+                        // neuer Schlüssel bei neuer Zahl, damit der Zähler kurz aufspringt
+                        for n in (unread > 0).then_some(unread) {
+                            span { key: "{n}", class: "badge", if n > 99 { "99+" } else { "{n}" } }
                         }
                     }
                 }
@@ -115,11 +178,11 @@ pub fn Shell() -> Element {
         }
 
         if open() {
-            div { class: "scrim", onclick: move |_| open.set(false) }
-            nav { class: "drawer", "aria-label": t("nav.menu"),
+            div { class: if closing() { "scrim closing" } else { "scrim" }, onclick: move |_| close_drawer(open, closing) }
+            nav { class: if closing() { "drawer closing" } else { "drawer" }, "aria-label": t("nav.menu"),
                 div { class: "drawer-head",
                     img { src: LOGO, alt: "CritiCore" }
-                    button { class: "icon-btn", "aria-label": t("nav.close"), onclick: move |_| open.set(false),
+                    button { class: "icon-btn", "aria-label": t("nav.close"), onclick: move |_| close_drawer(open, closing),
                         Icon { name: "close" }
                     }
                 }
@@ -142,7 +205,101 @@ pub fn Shell() -> Element {
             }
         }
 
-        main { class: "page", Outlet::<Route> {} }
+        // neuer Schlüssel je Seite: die Seite blendet ein, Scrollstand wie in INIT_JS
+        for p in [path] {
+            {
+                let quoted = serde_json::to_string(&p).unwrap_or_default();
+                rsx! {
+                    main {
+                        key: "{p}",
+                        class: "page",
+                        onmounted: move |_| {
+                            let was_back = back();
+                            back.set(false);
+                            let js = format!("window.ccNav && window.ccNav({quoted}, {was_back}); return null;");
+                            spawn(async move {
+                                let _ = document::eval(&js).await;
+                            });
+                        },
+                        Outlet::<Route> {}
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Platzhalter für Artikellisten, solange geladen wird
+#[component]
+pub fn ListSkeleton(#[props(default = 6)] rows: usize, #[props(default)] hero: bool) -> Element {
+    rsx! {
+        div { class: "skeleton", role: "status", "aria-busy": "true", "aria-label": t("common.loading"),
+            if hero {
+                div { class: "sk sk-hero" }
+                div { class: "sk sk-line w30 thin" }
+                div { class: "sk sk-title" }
+                div { class: "sk sk-title w60" }
+            }
+            div { class: "article-list",
+                for i in 0..rows {
+                    div { key: "{i}", class: "sk-row",
+                        div { class: "sk-col",
+                            div { class: "sk sk-line w30 thin" }
+                            div { class: "sk sk-line" }
+                            div { class: "sk sk-line w70" }
+                        }
+                        div { class: "sk sk-thumb" }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Platzhalter für Poster-Raster
+#[component]
+pub fn GridSkeleton(#[props(default = 9)] count: usize) -> Element {
+    rsx! {
+        div { class: "skeleton", role: "status", "aria-busy": "true", "aria-label": t("common.loading"),
+            div { class: "media-grid",
+                for i in 0..count {
+                    div { key: "{i}", class: "media-card",
+                        div { class: "sk poster" }
+                        div { class: "sk sk-line w80" }
+                        div { class: "sk sk-line w30 thin" }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Platzhalter für Artikel- und Detailseiten
+#[component]
+pub fn DetailSkeleton() -> Element {
+    rsx! {
+        div { class: "skeleton", role: "status", "aria-busy": "true", "aria-label": t("common.loading"),
+            div { class: "sk sk-banner" }
+            div { class: "sk sk-line w30 thin" }
+            div { class: "sk sk-title" }
+            div { class: "sk sk-title w60" }
+            div { class: "sk sk-line" }
+            div { class: "sk sk-line" }
+            div { class: "sk sk-line w70" }
+        }
+    }
+}
+
+/// Abschnittsüberschrift, rechts optional "Alle"
+#[component]
+pub fn SectionHead(title: String, to: Option<Route>) -> Element {
+    rsx! {
+        div { class: "section-head",
+            h2 { "{title}" }
+            if let Some(to) = to {
+                Link { to, span { {t("news.all")} } Icon { name: "chevron" } }
+            }
+        }
     }
 }
 
