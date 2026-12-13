@@ -71,6 +71,7 @@ pub fn Shell() -> Element {
                     }
                 }
             }
+            crate::push::tick(nav).await;
             crate::util::sleep_ms(1000).await;
         }
     });

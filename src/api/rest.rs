@@ -12,6 +12,23 @@ pub struct Query {
     params: Vec<(String, String)>,
 }
 
+/// Datenbankfunktion über `/rest/v1/rpc/<name>`; Antwort roh, `null` bei `void`
+pub async fn rpc(name: &str, body: &serde_json::Value) -> ApiResult<serde_json::Value> {
+    let token = auth::access_token().await.unwrap_or_else(|| SUPABASE_ANON_KEY.to_string());
+    let res = http()
+        .post(format!("{SUPABASE_URL}/rest/v1/rpc/{name}"))
+        .header("apikey", SUPABASE_ANON_KEY)
+        .bearer_auth(token)
+        .json(body)
+        .send()
+        .await?;
+    if !res.status().is_success() {
+        return Err(error_from(res).await);
+    }
+    let text = res.text().await?;
+    Ok(serde_json::from_str(&text).unwrap_or(serde_json::Value::Null))
+}
+
 impl Query {
     pub fn table(table: &'static str) -> Self {
         Self { table, params: Vec::new() }

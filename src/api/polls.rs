@@ -3,8 +3,7 @@
 
 use super::auth;
 use super::rest::Query;
-use super::{error_from, http, ApiError, ApiResult};
-use crate::config::{SUPABASE_ANON_KEY, SUPABASE_URL};
+use super::{ApiError, ApiResult};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::json;
@@ -74,18 +73,7 @@ pub async fn list() -> ApiResult<Vec<Poll>> {
 }
 
 async fn rpc<T: DeserializeOwned>(name: &str, body: serde_json::Value) -> ApiResult<T> {
-    let token = auth::access_token().await.unwrap_or_else(|| SUPABASE_ANON_KEY.to_string());
-    let res = http()
-        .post(format!("{SUPABASE_URL}/rest/v1/rpc/{name}"))
-        .header("apikey", SUPABASE_ANON_KEY)
-        .bearer_auth(token)
-        .json(&body)
-        .send()
-        .await?;
-    if !res.status().is_success() {
-        return Err(error_from(res).await);
-    }
-    Ok(res.json().await?)
+    Ok(serde_json::from_value(super::rest::rpc(name, &body).await?)?)
 }
 
 pub async fn detail(id: &str) -> ApiResult<PollDetail> {

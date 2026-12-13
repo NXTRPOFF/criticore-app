@@ -35,4 +35,27 @@ fn main() {
     }
     let site = get("CRITICORE_SITE_URL").unwrap_or_else(|| SITE_DEFAULT.to_string());
     println!("cargo:rustc-env=CC_CRITICORE_SITE_URL={}", site.trim_end_matches('/'));
+
+    // MainActivity mit den Firebase-Werten (aus google-services.json) nach target/android schreiben;
+    // dx liest sie beim Bündeln von dort (Dioxus.toml). Fehlen sie, bleibt Push aus.
+    println!("cargo:rerun-if-changed=android/MainActivity.kt.in");
+    let mut activity = std::fs::read_to_string("android/MainActivity.kt.in").expect("android/MainActivity.kt.in fehlt");
+    for key in FIREBASE {
+        // Nur Zeichen, die in einem Kotlin-String nichts kaputt machen
+        let value: String = get(key)
+            .unwrap_or_default()
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || matches!(c, ':' | '-' | '_' | '.'))
+            .collect();
+        activity = activity.replace(&format!("__{key}__"), &value);
+    }
+    let dir = std::path::Path::new(&std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("target").join("android");
+    std::fs::create_dir_all(&dir).expect("target/android anlegen");
+    let out = dir.join("MainActivity.kt");
+    // Nur schreiben, wenn sich etwas ändert: sonst baut Gradle jedes Mal neu
+    if std::fs::read_to_string(&out).ok().as_deref() != Some(activity.as_str()) {
+        std::fs::write(&out, activity).expect("MainActivity.kt schreiben");
+    }
 }
+
+const FIREBASE: [&str; 4] = ["FIREBASE_APP_ID", "FIREBASE_API_KEY", "FIREBASE_PROJECT_ID", "FIREBASE_SENDER_ID"];

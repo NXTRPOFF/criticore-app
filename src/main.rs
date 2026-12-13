@@ -7,6 +7,8 @@ mod i18n;
 #[cfg(not(target_arch = "wasm32"))]
 mod oauth;
 mod pages;
+#[cfg(not(target_arch = "wasm32"))]
+mod push;
 mod sanitize;
 mod state;
 mod storage;

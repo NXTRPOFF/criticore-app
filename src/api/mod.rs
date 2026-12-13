@@ -50,6 +50,12 @@ impl From<reqwest::Error> for ApiError {
     }
 }
 
+impl From<serde_json::Error> for ApiError {
+    fn from(e: serde_json::Error) -> Self {
+        ApiError::Decode(e.to_string())
+    }
+}
+
 pub type ApiResult<T> = Result<T, ApiError>;
 
 pub fn http() -> &'static reqwest::Client {

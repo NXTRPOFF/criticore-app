@@ -359,6 +359,8 @@ fn ProfileInner() -> Element {
             onclick: move |_| {
                 spawn(async move {
                     busy.set(true);
+                    #[cfg(not(target_arch = "wasm32"))]
+                    crate::push::unregister().await;
                     auth::sign_out().await;
                     busy.set(false);
                     nav.replace(Route::Home {});

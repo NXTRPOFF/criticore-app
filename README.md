@@ -13,6 +13,7 @@ Sie nutzt dieselben Daten wie die Webseite (Supabase) und dieselben gecachten Le
 - „Gesehen“/„Gespielt“ markieren, eigene Listen anlegen, befüllen, löschen
 - Umfragen ansehen und abstimmen
 - Anmelden mit Google (System-Browser, PKCE, Rücksprung per Deep Link)
+- Push-Benachrichtigungen über Firebase Cloud Messaging (nach dem Anmelden, Tippen öffnet das Ziel)
 - Profil mit eigenen Reviews und Listen, Benachrichtigungen, Sprache (de, en, es, fr, th)
 
 ## Voraussetzungen (Windows)
@@ -49,5 +50,6 @@ src/i18n.rs     Übersetzungen aus i18n/*.json
 src/sanitize.rs Artikel-HTML filtern (wie sanitize.ts)
 src/storage.rs  Sitzung und Einstellungen speichern
 src/oauth.rs    Google-Login (PKCE, Deep Link)
+src/push.rs     Push: Token anmelden, angetippte Nachricht öffnen
 android/        Eigenes Manifest und MainActivity (ersetzen die dx-Vorlagen)
 ```

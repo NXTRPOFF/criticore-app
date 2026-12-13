@@ -1,0 +1,157 @@
+package dev.dioxus.main
+
+// Vorlage: build.rs setzt die Firebase-Werte aus .env ein und schreibt das Ergebnis nach
+// target/android/MainActivity.kt (Dioxus.toml zeigt dorthin). Ohne Werte bleibt Push aus.
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.os.FileObserver
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
+import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+import java.io.File
+
+typealias BuildConfig = cc.criticore.app.BuildConfig
+
+/**
+ * Wie die dx-Vorlage, dazu Dateien als Brücke zur Rust-Seite (kein JNI nötig):
+ * - files/deeplink.json  Rücksprung vom Google-Login (src/oauth.rs)
+ * - files/pushlink.json  Ziel einer angetippten Push-Nachricht (src/push.rs)
+ * - files/fcmtoken.json  FCM-Token des Geräts (src/push.rs meldet es an)
+ * - files/pushwanted.json  legt die App nach dem Anmelden an; erst dann fragt Android nach der
+ *   Erlaubnis für Benachrichtigungen und holt das Token
+ */
+class MainActivity : WryActivity() {
+    private var observer: FileObserver? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        keepLinks(intent)
+        watchPushWanted()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        keepLinks(intent)
+    }
+
+    override fun onDestroy() {
+        observer?.stopWatching()
+        super.onDestroy()
+    }
+
+    private fun keepLinks(intent: Intent?) {
+        intent ?: return
+        intent.dataString?.let {
+            if (it.startsWith("cc.criticore.app://login-callback")) File(filesDir, "deeplink.json").writeText(it)
+        }
+        // FCM legt die data-Felder einer angetippten Nachricht als Extras in den Intent
+        intent.getStringExtra("link")?.let {
+            if (it.startsWith("/")) File(filesDir, "pushlink.json").writeText(it)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun watchPushWanted() {
+        if (FIREBASE_APP_ID.isEmpty()) return
+        if (File(filesDir, "pushwanted.json").exists()) setUpPush()
+        // storage.rs schreibt erst eine .tmp-Datei und benennt sie dann um
+        observer = object : FileObserver(filesDir.path, CLOSE_WRITE or MOVED_TO) {
+            override fun onEvent(event: Int, path: String?) {
+                if (path == "pushwanted.json") runOnUiThread { setUpPush() }
+            }
+        }.also { it.startWatching() }
+    }
+
+    private fun setUpPush() {
+        try {
+            if (FirebaseApp.getApps(this).isEmpty()) {
+                FirebaseApp.initializeApp(
+                    this,
+                    FirebaseOptions.Builder()
+                        .setApplicationId(FIREBASE_APP_ID)
+                        .setApiKey(FIREBASE_API_KEY)
+                        .setProjectId(FIREBASE_PROJECT_ID)
+                        .setGcmSenderId(FIREBASE_SENDER_ID)
+                        .build()
+                )
+            }
+            if (Build.VERSION.SDK_INT >= 26) {
+                getSystemService(NotificationManager::class.java).createNotificationChannel(
+                    NotificationChannel("news", "News", NotificationManager.IMPORTANCE_DEFAULT)
+                )
+            }
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
+            }
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                File(filesDir, "fcmtoken.json").writeText(token)
+            }
+        } catch (e: Exception) {
+            Log.w("CritiCore", "Push nicht verfügbar", e)
+        }
+    }
+
+    private companion object {
+        const val FIREBASE_APP_ID = "__FIREBASE_APP_ID__"
+        const val FIREBASE_API_KEY = "__FIREBASE_API_KEY__"
+        const val FIREBASE_PROJECT_ID = "__FIREBASE_PROJECT_ID__"
+        const val FIREBASE_SENDER_ID = "__FIREBASE_SENDER_ID__"
+    }
+}
+
+/**
+ * Läuft die App im Hintergrund, zeigt Firebase Nachrichten selbst an. Ist sie offen, landen sie
+ * hier und würden sonst verschwinden. Außerdem kommt ein neues Token hier an, wenn Firebase es
+ * wechselt; src/push.rs meldet es beim nächsten Start an.
+ */
+class PushService : FirebaseMessagingService() {
+    override fun onNewToken(token: String) {
+        File(filesDir, "fcmtoken.json").writeText(token)
+    }
+
+    override fun onMessageReceived(message: RemoteMessage) {
+        val note = message.notification ?: return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+        val link = message.data["link"]
+        val open = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            if (link != null) putExtra("link", link)
+        }
+        val tap = PendingIntent.getActivity(
+            this,
+            (note.tag ?: message.messageId ?: link ?: "").hashCode(),
+            open,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val shown = NotificationCompat.Builder(this, note.channelId ?: "news")
+            .setSmallIcon(applicationInfo.icon)
+            .setContentTitle(note.title)
+            .setContentText(note.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(note.body))
+            .setAutoCancel(true)
+            .setContentIntent(tap)
+            .build()
+        try {
+            NotificationManagerCompat.from(this).notify(note.tag ?: message.messageId, 0, shown)
+        } catch (e: SecurityException) {
+            Log.w("CritiCore", "Benachrichtigung nicht erlaubt", e)
+        }
+    }
+}

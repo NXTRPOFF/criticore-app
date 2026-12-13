@@ -3,7 +3,7 @@ name = "CritiCore"
 # Eigenes Manifest und eigene Activity: Name "CritiCore" (dx macht sonst "Criticore" daraus),
 # singleTask und das Schema cc.criticore.app:// für die Rückkehr vom Google-Login
 android_manifest = "android/AndroidManifest.xml"
-android_main_activity = "android/MainActivity.kt"
+android_main_activity = "target/android/MainActivity.kt" # von build.rs aus android/MainActivity.kt.in
 
 [web.app]
 title = "CritiCore"
@@ -13,3 +13,7 @@ identifier = "cc.criticore.app"
 publisher = "CritiCore"
 icon = ["assets/icon.png"]
 short_description = "News und Reviews zu Games, Filmen, Serien und Anime"
+
+[android]
+# Push über Firebase Cloud Messaging (src/push.rs, android/MainActivity.kt.in)
+gradle_dependencies = ["com.google.firebase:firebase-messaging:24.1.0"]
