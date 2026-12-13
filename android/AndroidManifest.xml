@@ -4,13 +4,15 @@
   Paketname, Bibliotheksname und Berechtigungen stehen deshalb fest drin.
   Änderungen gegenüber der Vorlage: Name "CritiCore", launchMode singleTask und das
   Schema cc.criticore.app:// für den Rücksprung vom Google-Login. Dazu die Erlaubnis für
-  Benachrichtigungen und der Standardkanal für Push.
+  Benachrichtigungen und der Standardkanal für Push. Das App-Icon heißt cc_launcher (android/res,
+  build.rs kopiert es ins Gradle-Projekt), weil dx ic_launcher bei jedem Build überschreibt.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <application android:hasCode="true" android:icon="@mipmap/ic_launcher"
+    <application android:hasCode="true" android:icon="@mipmap/cc_launcher"
+        android:roundIcon="@mipmap/cc_launcher"
         android:extractNativeLibs="true"
         android:allowNativeHeapPointerTagging="false"
         android:label="CritiCore"
@@ -19,6 +21,9 @@
         android:networkSecurityConfig="@xml/network_security_config">
         <!-- Push-Nachrichten landen im Kanal "news" (MainActivity legt ihn an) -->
         <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="news" />
+        <!-- Eigenes Symbol und Farbe für Push im Hintergrund (android/res, android/make-icons.sh) -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/cc_notify" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/cc_accent" />
         <activity android:configChanges="orientation|screenLayout|screenSize|keyboardHidden" android:exported="true"
             android:launchMode="singleTask"
             android:label="CritiCore" android:name="dev.dioxus.main.MainActivity">

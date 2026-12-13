@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Akzent für Benachrichtigungen (wie accent-light in assets/main.css) -->
+    <color name="cc_accent">#5C90F0</color>
+</resources>

@@ -56,6 +56,46 @@ fn main() {
     if std::fs::read_to_string(&out).ok().as_deref() != Some(activity.as_str()) {
         std::fs::write(&out, activity).expect("MainActivity.kt schreiben");
     }
+
+    copy_android_res();
+}
+
+/// Eigene Android-Ressourcen (App-Icon, Benachrichtigungs-Symbol, android/make-icons.sh) ins
+/// Gradle-Projekt von dx kopieren. dx schreibt dort bei jedem Build seine eigenen Icons neu,
+/// lässt fremde Dateien aber stehen; deshalb heißen unsere anders (cc_*) und das Manifest zeigt
+/// auf sie. dx legt das Projekt vor dem Rust-Build an, die Dateien sind also rechtzeitig da.
+fn copy_android_res() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("android") {
+        return;
+    }
+    let root = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    let profile = std::env::var("PROFILE").unwrap_or_else(|_| "debug".into());
+    let dst = root.join("target/dx/criticore").join(profile).join("android/app/app/src/main/res");
+    if !dst.is_dir() {
+        return; // ohne dx gebaut
+    }
+    let src = root.join("android/res");
+    println!("cargo:rerun-if-changed=android/res");
+    let mut stack = vec![src.clone()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            let target = dst.join(path.strip_prefix(&src).unwrap());
+            println!("cargo:rerun-if-changed={}", path.display());
+            // fehlt die Kopie (dx hat das Projekt neu angelegt), läuft build.rs wieder
+            println!("cargo:rerun-if-changed={}", target.display());
+            let data = std::fs::read(&path).expect("Ressource lesen");
+            if std::fs::read(&target).ok() != Some(data.clone()) {
+                std::fs::create_dir_all(target.parent().unwrap()).expect("Ressourcen-Ordner anlegen");
+                std::fs::write(&target, data).expect("Ressource kopieren");
+            }
+        }
+    }
 }
 
 const FIREBASE: [&str; 4] = ["FIREBASE_APP_ID", "FIREBASE_API_KEY", "FIREBASE_PROJECT_ID", "FIREBASE_SENDER_ID"];

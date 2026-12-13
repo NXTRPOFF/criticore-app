@@ -124,6 +124,12 @@ class PushService : FirebaseMessagingService() {
         File(filesDir, "fcmtoken.json").writeText(token)
     }
 
+    /** Weißes Logo aus android/res; fehlt es, das App-Icon */
+    private fun smallIcon(): Int {
+        val id = resources.getIdentifier("cc_notify", "drawable", packageName)
+        return if (id != 0) id else applicationInfo.icon
+    }
+
     override fun onMessageReceived(message: RemoteMessage) {
         val note = message.notification ?: return
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -141,7 +147,8 @@ class PushService : FirebaseMessagingService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val shown = NotificationCompat.Builder(this, note.channelId ?: "news")
-            .setSmallIcon(applicationInfo.icon)
+            .setSmallIcon(smallIcon())
+            .setColor(0xFF5C90F0.toInt())
             .setContentTitle(note.title)
             .setContentText(note.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(note.body))
