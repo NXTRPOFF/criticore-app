@@ -2,6 +2,8 @@
 name = "criticore"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
+repository = "https://github.com/NXTRPOFF/criticore-app"
 authors = ["CritiCore"]
 description = "CritiCore – News und Reviews zu Games, Filmen, Serien und Anime"
 publish = false

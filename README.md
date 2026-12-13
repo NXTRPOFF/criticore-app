@@ -30,7 +30,8 @@ Sie nutzt dieselben Daten wie die Webseite (Supabase) und dieselben gecachten Le
 # Android (Gerät per USB oder Emulator)
 $env:NDK_HOME = "$env:ANDROID_HOME\ndk\29.0.14206865"
 dx serve --platform android
-dx build --platform android --release
+# Signierte Release-APK für den Early Access (criticore.cc/app), siehe android/release.sh
+bash android/release.sh
 
 # Schnelle Vorschau im Browser
 dx serve --platform web --no-default-features --features web --port 8091
@@ -53,3 +54,7 @@ src/oauth.rs    Google-Login (PKCE, Deep Link)
 src/push.rs     Push: Token anmelden, angetippte Nachricht öffnen
 android/        Eigenes Manifest und MainActivity (ersetzen die dx-Vorlagen)
 ```
+
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE). Early Access und Download: https://criticore.cc/app
