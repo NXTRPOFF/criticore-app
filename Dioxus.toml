@@ -1,5 +1,9 @@
 [application]
 name = "CritiCore"
+# Eigenes Manifest und eigene Activity: Name "CritiCore" (dx macht sonst "Criticore" daraus),
+# singleTask und das Schema cc.criticore.app:// für die Rückkehr vom Google-Login
+android_manifest = "android/AndroidManifest.xml"
+android_main_activity = "android/MainActivity.kt"
 
 [web.app]
 title = "CritiCore"

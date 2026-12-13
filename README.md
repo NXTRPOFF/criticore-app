@@ -9,7 +9,11 @@ Sie nutzt dieselben Daten wie die Webseite (Supabase) und dieselben gecachten Le
 - Games (IGDB), Filme und Serien (TMDB), Anime (AniList): Listen, Details, Suche
 - Reviews lesen, schreiben, ändern, löschen (0,5–10, Kritiker-Kennzeichen für verifizierte Presse)
 - Anmelden mit Passwort oder Code per E-Mail, Registrierung mit Bestätigungscode, Passwort vergessen
-- Profil mit eigenen Reviews, Benachrichtigungen, Sprache (de, en, es, fr, th)
+- Kommentare unter Artikeln (schreiben, eigene löschen)
+- „Gesehen“/„Gespielt“ markieren, eigene Listen anlegen, befüllen, löschen
+- Umfragen ansehen und abstimmen
+- Anmelden mit Google (System-Browser, PKCE, Rücksprung per Deep Link)
+- Profil mit eigenen Reviews und Listen, Benachrichtigungen, Sprache (de, en, es, fr, th)
 
 ## Voraussetzungen (Windows)
 
@@ -44,4 +48,6 @@ src/pages/      Seiten
 src/i18n.rs     Übersetzungen aus i18n/*.json
 src/sanitize.rs Artikel-HTML filtern (wie sanitize.ts)
 src/storage.rs  Sitzung und Einstellungen speichern
+src/oauth.rs    Google-Login (PKCE, Deep Link)
+android/        Eigenes Manifest und MainActivity (ersetzen die dx-Vorlagen)
 ```

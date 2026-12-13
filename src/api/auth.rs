@@ -178,6 +178,26 @@ pub async fn update_password(password: &str) -> ApiResult<()> {
     if res.status().is_success() { Ok(()) } else { Err(error_from(res).await) }
 }
 
+/// Rücksprung nach dem Google-Login; muss in Supabase unter Auth → URL Configuration →
+/// Redirect URLs erlaubt sein, sonst landet Google auf der Site-URL statt in der App
+#[cfg(not(target_arch = "wasm32"))]
+pub const OAUTH_REDIRECT: &str = "cc.criticore.app://login-callback";
+
+/// Google-Login im System-Browser (PKCE); `challenge` = base64url(sha256(verifier))
+#[cfg(not(target_arch = "wasm32"))]
+pub fn google_authorize_url(challenge: &str) -> String {
+    let redirect: String = url::form_urlencoded::byte_serialize(OAUTH_REDIRECT.as_bytes()).collect();
+    format!(
+        "{SUPABASE_URL}/auth/v1/authorize?provider=google&redirect_to={redirect}&code_challenge={challenge}&code_challenge_method=s256"
+    )
+}
+
+/// Tauscht den Code aus dem Deep Link gegen eine Sitzung
+#[cfg(not(target_arch = "wasm32"))]
+pub async fn exchange_code(code: &str, verifier: &str) -> ApiResult<Session> {
+    token("token?grant_type=pkce", json!({ "auth_code": code, "code_verifier": verifier })).await
+}
+
 pub async fn sign_out() {
     if let Some(token) = access_token().await {
         // Schlägt das fehl, ist die Sitzung lokal trotzdem weg

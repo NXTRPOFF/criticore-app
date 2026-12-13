@@ -4,10 +4,13 @@ mod api;
 mod components;
 mod config;
 mod i18n;
+#[cfg(not(target_arch = "wasm32"))]
+mod oauth;
 mod pages;
 mod sanitize;
 mod state;
 mod storage;
+mod util;
 
 use dioxus::prelude::*;
 use pages::*;
@@ -44,6 +47,12 @@ pub enum Route {
         AnimeDetail { id: u64 },
         #[route("/suche")]
         Search {},
+        #[route("/umfragen")]
+        Polls {},
+        #[route("/umfragen/:id")]
+        PollPage { id: String },
+        #[route("/listen/:id")]
+        ListPage { id: String },
         #[route("/anmelden")]
         Login {},
         #[route("/profil")]

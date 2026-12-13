@@ -7,7 +7,7 @@ use crate::api::{reviews, user, ApiError};
 use crate::components::{error_text, media_route, Empty, ErrorBox, Icon, Loading, ScoreBadge};
 use crate::config::SITE_URL;
 use crate::i18n::{self, t, tf, Lang};
-use crate::state::{self, LANG, READY, UNREAD, USER};
+use crate::state::{self, LANG, LOGIN_ERROR, READY, UNREAD, USER};
 use crate::Route;
 use dioxus::prelude::*;
 
@@ -58,6 +58,9 @@ pub fn Login() -> Element {
     let mut busy = use_signal(|| false);
     let mut error = use_signal(|| None::<String>);
     let nav = navigator();
+    // Google-Login: Link mit frischem PKCE-Prüfwert; in der Web-Vorschau gibt es keinen Rücksprung
+    #[cfg(not(target_arch = "wasm32"))]
+    let google = use_resource(crate::oauth::start_google);
 
     // Schon angemeldet (z.B. nach Code-Bestätigung): weiter zum Profil
     use_effect(move || {
@@ -191,9 +194,17 @@ pub fn Login() -> Element {
                 }
             }
 
-            if let Some(err) = error() { p { class: "error", role: "alert", "{err}" } }
+            if let Some(err) = error().or_else(|| LOGIN_ERROR()) { p { class: "error", role: "alert", "{err}" } }
 
             button { class: "btn primary block", disabled: busy(), onclick: submit, "{button_label}" }
+
+            {google_button(
+                #[cfg(not(target_arch = "wasm32"))]
+                google.read().clone().flatten(),
+                #[cfg(target_arch = "wasm32")]
+                None,
+                step() == Step::Form && mode() != Mode::Forgot,
+            )}
 
             if step() == Step::Verify {
                 button { class: "btn ghost block", disabled: busy(), onclick: resend, {t("auth.resend")} }
@@ -221,6 +232,19 @@ pub fn Login() -> Element {
                     }
                 }
             }
+        }
+    }
+}
+
+/// Öffnet Google im System-Browser; zurück kommt die App über cc.criticore.app://login-callback
+fn google_button(url: Option<String>, show: bool) -> Element {
+    let Some(url) = url.filter(|_| show) else { return rsx! {} };
+    rsx! {
+        div { class: "or-divider", span { {t("auth.or")} } }
+        a { class: "btn ghost block", href: "{url}", target: "_blank", rel: "noopener noreferrer",
+            onclick: move |_| *LOGIN_ERROR.write() = None,
+            Icon { name: "google" }
+            span { {t("auth.google")} }
         }
     }
 }
@@ -322,6 +346,8 @@ fn ProfileInner() -> Element {
                 }
             }
         }
+
+        super::lists::MyLists {}
 
         a { class: "btn ghost block", href: "{SITE_URL}/{LANG().site_locale()}/profil", target: "_blank", rel: "noopener noreferrer",
             Icon { name: "external" }

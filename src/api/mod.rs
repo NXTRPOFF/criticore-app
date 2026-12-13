@@ -2,10 +2,13 @@
 //! Die Abfragen entsprechen denen der Webseite (criti-main/src), damit RLS und Daten gleich sind.
 
 pub mod auth;
+pub mod comments;
 pub mod edge;
+pub mod lists;
 pub mod media;
 pub mod models;
 pub mod news;
+pub mod polls;
 pub mod rest;
 pub mod reviews;
 pub mod user;

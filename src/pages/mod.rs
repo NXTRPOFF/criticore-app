@@ -3,12 +3,16 @@
 mod account;
 mod article;
 mod home;
+mod lists;
 mod media;
+mod polls;
 mod search;
 
 pub use account::{Login, Notifications, Profile, Settings};
 pub use article::ArticlePage;
 pub use home::{Home, News};
+pub use lists::ListPage;
+pub use polls::{PollPage, Polls};
 pub use media::{AnimeDetail, AnimeList, GameDetail, Games, MovieDetail, Movies, SeriesDetail, SeriesList};
 pub use search::Search;
 

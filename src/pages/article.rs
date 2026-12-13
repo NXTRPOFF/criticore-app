@@ -2,7 +2,7 @@
 
 use crate::api::models::{ArticleCard, Author};
 use crate::api::{news, ApiError};
-use crate::components::{category_label, ArticleCardView, ErrorBox, Icon, Loading, ScoreBadge};
+use crate::components::{category_label, ArticleCardView, CommentSection, ErrorBox, Icon, Loading, ScoreBadge};
 use crate::config::SITE_URL;
 use crate::i18n::{self, t, tf};
 use crate::sanitize;
@@ -110,6 +110,7 @@ pub fn ArticlePage(slug: ReadSignal<String>) -> Element {
                 span { {t("common.openWeb")} }
             }
         }
+        CommentSection { article_id: view.card.id.clone() }
         if !view.related.is_empty() {
             h2 { class: "section-title", {t("news.related")} }
             div { class: "article-list",

@@ -1,9 +1,13 @@
 //! Bausteine der Oberfläche: Rahmen mit Menü, Karten, Wertungen, Lade- und Fehlerzustände.
 
+mod comments;
 mod icons;
+mod lists;
 mod reviews;
 
 pub use icons::Icon;
+pub use comments::CommentSection;
+pub use lists::MediaActions;
 pub use reviews::ReviewSection;
 
 use crate::api::models::{ArticleCard, Author, MediaCard, MediaKind};
@@ -26,6 +30,7 @@ fn is_top_level(route: &Route) -> bool {
             | Route::SeriesList {}
             | Route::AnimeList {}
             | Route::Search {}
+            | Route::Polls {}
             | Route::Login {}
             | Route::Profile {}
             | Route::Notifications {}
@@ -41,6 +46,34 @@ pub fn Shell() -> Element {
     let top = is_top_level(&route);
     let signed_in = USER.read().is_some();
     let unread = UNREAD();
+    #[cfg_attr(target_arch = "wasm32", allow(unused_variables))]
+    let nav = navigator();
+
+    // Rückkehr vom Google-Login: der Deep Link liegt als Datei bereit (siehe src/oauth.rs)
+    #[cfg(not(target_arch = "wasm32"))]
+    use_future(move || async move {
+        loop {
+            if let Some(result) = crate::oauth::take_callback().await {
+                match result {
+                    Ok(_) => {
+                        *crate::state::LOGIN_ERROR.write() = None;
+                        crate::state::refresh_unread().await;
+                        nav.replace(Route::Profile {});
+                    }
+                    Err(e) => {
+                        let text = match e {
+                            crate::oauth::OAuthError::Denied(msg) => msg,
+                            crate::oauth::OAuthError::Api(e) => error_text(&e),
+                            crate::oauth::OAuthError::NoVerifier => t("common.error"),
+                        };
+                        *crate::state::LOGIN_ERROR.write() = Some(text);
+                        nav.replace(Route::Login {});
+                    }
+                }
+            }
+            crate::util::sleep_ms(1000).await;
+        }
+    });
 
     let nav_item = move |to: Route, label: String, icon: &'static str| {
         let active = route == to;
@@ -95,6 +128,7 @@ pub fn Shell() -> Element {
                 {nav_item(Route::Movies {}, t("nav.movies"), "movie")}
                 {nav_item(Route::SeriesList {}, t("nav.series"), "tv")}
                 {nav_item(Route::AnimeList {}, t("nav.anime"), "anime")}
+                {nav_item(Route::Polls {}, t("nav.polls"), "poll")}
                 {nav_item(Route::Search {}, t("nav.search"), "search")}
                 div { class: "drawer-sep" }
                 if signed_in {

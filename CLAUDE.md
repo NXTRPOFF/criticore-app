@@ -11,7 +11,10 @@ Android-App von CritiCore (criticore.cc) in **Rust mit Dioxus 0.7** (`dx` 0.7.10
 - Neue UI-Texte in allen fünf `i18n/*.json` anlegen (Test `all_languages_have_the_same_keys`). Du-Anrede.
 - Navigation: Menü-Knopf oben, kein Bottom-Dock (wie die Webseite).
 - HTTP: reqwest 0.12 mit rustls/ring und webpki-roots. Nicht auf 0.13/aws-lc/platform-verifier wechseln, das baut unter Windows nicht sauber für Android.
-- Login: Passwort, Code per Mail (nur bestehende Konten), Registrierung, Passwort vergessen. Kein Redaim-SSO, kein Apple-Login.
+- Login: Passwort, Code per Mail (nur bestehende Konten), Registrierung, Passwort vergessen, Google. Kein Redaim-SSO, kein Apple-Login.
+- Google-Login (`src/oauth.rs`): PKCE im System-Browser, Rücksprung über `cc.criticore.app://login-callback`. `android/MainActivity.kt` legt den Link als `files/deeplink.json` ab, die Shell liest ihn jede Sekunde. Die URL muss in Supabase unter Auth → URL Configuration → Redirect URLs stehen. In der Web-Vorschau gibt es keinen Google-Knopf.
+- `android/AndroidManifest.xml` und `android/MainActivity.kt` ersetzen die dx-Vorlagen (`Dioxus.toml`). dx setzt dort nichts mehr ein: Paketname, App-Name "CritiCore", Rechte und Lib-Name stehen fest drin. Bei dx-Updates mit der neuen Vorlage abgleichen.
+- Umfragen nur ansehen und abstimmen; Erstellen und Schließen bleibt im Web (Redaktion).
 
 ## Befehle
 ```powershell

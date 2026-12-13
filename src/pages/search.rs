@@ -5,6 +5,7 @@ use crate::api::{media, news, ApiError};
 use crate::components::{ArticleCardView, ErrorBox, Loading, MediaGrid};
 use crate::i18n::t;
 use crate::state::LANG;
+use crate::util::sleep_ms;
 use dioxus::prelude::*;
 
 const KINDS: [(MediaKind, &str); 4] = [
@@ -108,9 +109,4 @@ pub fn Search() -> Element {
             },
         }
     }
-}
-
-/// Warten ohne eigene Laufzeit: per JS-Timer in der WebView, das geht auf allen Plattformen
-async fn sleep_ms(ms: u32) {
-    let _ = document::eval(&format!("await new Promise(r => setTimeout(r, {ms})); return null;")).await;
 }

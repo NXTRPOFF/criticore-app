@@ -10,6 +10,8 @@ pub static LANG: GlobalSignal<Lang> = Signal::global(|| Lang::De);
 pub static UNREAD: GlobalSignal<u64> = Signal::global(|| 0);
 /// Erst wenn die gespeicherte Sitzung geladen ist, entscheiden Seiten über "angemeldet"
 pub static READY: GlobalSignal<bool> = Signal::global(|| false);
+/// Fehler vom Google-Login (Rückkehr aus dem Browser), zeigt die Anmeldeseite an
+pub static LOGIN_ERROR: GlobalSignal<Option<String>> = Signal::global(|| None);
 
 const SESSION_KEY: &str = "session";
 const LANG_KEY: &str = "lang";

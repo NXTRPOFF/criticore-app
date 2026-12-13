@@ -3,7 +3,7 @@
 use crate::api::media;
 use crate::api::models::{MediaCard, MediaKind};
 use crate::api::ApiError;
-use crate::components::{ErrorBox, Loading, MediaGrid, ReviewSection, ScoreBadge};
+use crate::components::{ErrorBox, Loading, MediaActions, MediaGrid, ReviewSection, ScoreBadge};
 use crate::i18n::{self, t};
 use crate::state::LANG;
 use dioxus::prelude::*;
@@ -83,6 +83,7 @@ fn MediaDetailView(kind: MediaKind, id: ReadSignal<u64>) -> Element {
                 }
             }
         }
+        MediaActions { card: d.card.clone() }
         if !d.genres.is_empty() {
             div { class: "chips",
                 for g in d.genres.clone() { span { class: "chip", "{g}" } }
